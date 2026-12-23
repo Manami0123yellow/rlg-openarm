@@ -10,8 +10,8 @@ const videos = { A: get('video-a'), B: get('video-b') };
 const firstFrames = { A: new Image(), B: new Image() };
 const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
-const pages = ['intro', 'survey', 'transition', 'review', 'done'];
-const currentProtocol = 3;
+const pages = ['intro', 'survey', 'reason', 'transition', 'review', 'done'];
+const currentProtocol = 4;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
   ['箱を回したあと', '箱を回したあとの閉鎖'],
@@ -51,10 +51,18 @@ function saveProgress() {
 }
 
 function show(page, focus = true) {
-  if (page === 'transition') markChoice('preference-reflection', state.reflection?.preference);
+  if (page !== 'survey') {
+    requestNumber++;
+    for (const video of Object.values(videos)) video.pause();
+  }
+  if (page === 'transition') {
+    markChoice('preference-reflection', state.reflection?.preference);
+    get('preference-error').textContent = '';
+  }
   if (page === 'review') {
     get('review-count').textContent = total + '組すべてに回答しました。';
     markChoice('speed-reflection', state.reflection?.discrimination);
+    get('speed-error').textContent = '';
   }
   for (const id of pages) get(id).hidden = id !== page;
   get('restart-preview').hidden = !preview || page === 'intro';
@@ -89,11 +97,16 @@ function showAnswers() {
     button.disabled = submittedAnswers !== null;
     button.setAttribute('aria-pressed', String(answer?.[button.name] === button.value));
   }
-  const pair = pairs[state.position];
-  const reason = answer?.reason;
-  reasonQuestion.hidden = !pair.askReason || !answer?.easier || (submittedAnswers !== null && !reason);
+}
+
+function needsReason() {
+  return pairs[state.position].askReason && (!submittedAnswers || Boolean(submittedAnswers[state.position]?.reason));
+}
+
+function showReasonChoice() {
+  const reason = (submittedAnswers ?? state.answers)[state.position]?.reason;
   reasonQuestion.disabled = submittedAnswers !== null;
-  get('reason-phase').textContent = (phaseLabels.get(pair.phase) ?? pair.phase) + 'の5組を振り返って';
+  get('reason-error').textContent = '';
   markChoice('reason-options', reason?.choice);
   const other = reason?.choice === 'other';
   get('other-reason').hidden = !other;
@@ -135,17 +148,24 @@ function showPair(focus = true) {
   get('answer-error').textContent = '';
   get('previous').disabled = state.position === 0;
   get('next').disabled = false;
-  get('next').textContent = state.position < total - 1 ? '次の組へ'
-    : submittedAnswers ? '閲覧を終了' : '送信内容の確認へ';
+  get('next').textContent = needsReason() ? '次へ' : '次の組へ';
+  if (state.position === total - 1) {
+    get('next').textContent = submittedAnswers ? '閲覧を終了' : '送信内容の確認へ';
+  }
   show('survey', focus);
 }
 
 function showPosition(focus = true) {
-  if (state.review) {
+  if (state.review && !submittedAnswers) {
     show('review', focus);
-  } else if (pairs[state.position].block === 'discrimination' && !state.perceptionStarted) {
-    requestNumber++;
-    for (const video of Object.values(videos)) video.pause();
+  } else if (state.onReason && needsReason()) {
+    const phase = pairs[state.position].phase;
+    get('reason-phase').textContent = phaseLabels.get(phase) ?? phase;
+    get('reason-back').disabled = false;
+    get('reason-next').disabled = false;
+    showReasonChoice();
+    show('reason', focus);
+  } else if (!submittedAnswers && pairs[state.position].block === 'discrimination' && !state.perceptionStarted) {
     show('transition', focus);
   } else {
     showPair(focus);
@@ -260,24 +280,27 @@ get('pause').addEventListener('click', async () => {
 });
 
 get('start').addEventListener('click', () => begin(true));
-get('previous').addEventListener('click', () => {
-  if (state.position === 0) return;
-  state.position--;
+function goBack() {
+  if (state.onReason) {
+    state.onReason = false;
+  } else if (state.position > 0) {
+    state.position--;
+    state.onReason = needsReason();
+  }
   if (!submittedAnswers) saveProgress();
-  showPair();
-});
+  showPosition();
+}
+get('previous').addEventListener('click', goBack);
+get('reason-back').addEventListener('click', goBack);
+get('transition-back').addEventListener('click', goBack);
 
 function finishReview() {
-  requestNumber++;
-  for (const video of Object.values(videos)) video.pause();
   submittedAnswers = null;
   show('done');
 }
 
 get('finish-review').addEventListener('click', finishReview);
 function restartSurvey() {
-  requestNumber++;
-  for (const video of Object.values(videos)) video.pause();
   activeSide = null;
   state = null;
   submittedAnswers = null;
@@ -309,6 +332,7 @@ get('read-receipt').addEventListener('click', async () => {
     total = review.total;
     submittedAnswers = review.answers;
     state.position = 0;
+    state.onReason = false;
     showPair();
   } catch {
     get('network-status').textContent = '回答を読み込めませんでした。もう一度お試しください。';
@@ -318,16 +342,27 @@ get('read-receipt').addEventListener('click', async () => {
 });
 
 get('start-discrimination').addEventListener('click', () => {
+  if (!checkReflection('preference')) return;
   state.perceptionStarted = true;
   saveProgress();
   showPair();
 });
 
-for (const [id, key] of [['preference-reflection', 'preference'], ['speed-reflection', 'discrimination']]) {
-  for (const button of get(id).querySelectorAll('button')) {
+const reflectionFields = { preference: 'preference', discrimination: 'speed' };
+function checkReflection(key) {
+  if (state.reflection?.[key]) return true;
+  const id = reflectionFields[key];
+  get(id + '-error').textContent = '選択肢を1つ選んでください。';
+  get(id + '-reflection').querySelector('button').focus();
+  return false;
+}
+
+for (const [key, id] of Object.entries(reflectionFields)) {
+  for (const button of get(id + '-reflection').querySelectorAll('button')) {
     button.addEventListener('click', () => {
       state.reflection = { ...state.reflection, [key]: button.value };
-      markChoice(id, button.value);
+      markChoice(id + '-reflection', button.value);
+      get(id + '-error').textContent = '';
       saveProgress();
     });
   }
@@ -338,7 +373,6 @@ for (const button of get('gender').querySelectorAll('button')) {
 
 for (const button of answerButtons) {
   button.addEventListener('click', () => {
-    const wasHidden = reasonQuestion.hidden;
     const answer = state.answers[state.position] ?? {};
     if (state.protocol >= 2 && answer[button.name] !== button.value) {
       state.answers.splice(state.position + 1);
@@ -347,7 +381,6 @@ for (const button of answerButtons) {
     answer[button.name] = button.value;
     state.answers[state.position] = answer;
     showAnswers();
-    if (wasHidden && !reasonQuestion.hidden) reasonQuestion.scrollIntoView({ block: 'nearest' });
     get('answer-error').textContent = '';
     saveProgress();
   });
@@ -357,8 +390,7 @@ for (const button of reasonButtons) {
   button.addEventListener('click', () => {
     const answer = state.answers[state.position];
     if (answer.reason?.choice !== button.value) answer.reason = { choice: button.value };
-    showAnswers();
-    get('answer-error').textContent = '';
+    showReasonChoice();
     saveProgress();
     if (button.value === 'other') reasonText.focus();
   });
@@ -372,35 +404,53 @@ reasonText.addEventListener('input', () => {
   }
 });
 
-form.addEventListener('submit', async event => {
+form.addEventListener('submit', event => {
   event.preventDefault();
-  if (submittedAnswers) {
-    if (state.position === total - 1) finishReview();
-    else {
-      state.position++;
-      showPair();
-    }
-    return;
-  }
-  const answer = state.answers[state.position];
+  const answer = (submittedAnswers ?? state.answers)[state.position];
   const block = pairs[state.position].block;
   const needsEarlier = block !== 'preference' && !answer?.earlier;
   const needsEasier = block !== 'discrimination' && !answer?.easier;
-  if (needsEarlier || needsEasier) {
+  if (!submittedAnswers && (needsEarlier || needsEasier)) {
     get('answer-error').textContent = '選択肢を選んでください。';
     form.querySelector(needsEarlier ? '[name=earlier]' : '[name=easier]').focus();
     return;
   }
-  if (pairs[state.position].askReason && !answer.reason?.choice) {
-    get('answer-error').textContent = 'タイミングを選ぶときに重視したことを1つ選んでください。';
+  if (needsReason()) {
+    state.onReason = true;
+    if (!submittedAnswers) saveProgress();
+    showPosition();
+    return;
+  }
+  advance();
+});
+
+get('reason-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!submittedAnswers && !state.answers[state.position]?.reason?.choice) {
+    get('reason-error').textContent = 'タイミングを選ぶときに重視したことを1つ選んでください。';
     reasonButtons[0].focus();
+    return;
+  }
+  advance();
+});
+
+async function advance() {
+  if (submittedAnswers) {
+    if (state.position === total - 1) return finishReview();
+    state.onReason = false;
+    state.position++;
+    showPair();
     return;
   }
   if (state.position < total - 1) {
     if (state.protocol >= 2 && !pairs[state.position + 1]) {
       const requestState = state;
+      const error = get(state.onReason ? 'reason-error' : 'answer-error');
+      error.textContent = '';
       get('next').disabled = true;
       get('previous').disabled = true;
+      get('reason-back').disabled = true;
+      get('reason-next').disabled = true;
       reasonQuestion.disabled = true;
       for (const button of answerButtons) button.disabled = true;
       try {
@@ -414,28 +464,29 @@ form.addEventListener('submit', async event => {
         }
         pairs = session.pairs;
       } catch {
-        if (state === requestState) get('answer-error').textContent = '次の組を読み込めませんでした。もう一度「次の組へ」を押してください。';
+        if (state === requestState) error.textContent = '次の組を読み込めませんでした。もう一度お試しください。';
         return;
       } finally {
-        if (state === requestState) {
+        if (state === requestState || !state) {
           get('next').disabled = false;
-          get('previous').disabled = state.position === 0;
+          get('previous').disabled = !state?.position;
+          get('reason-back').disabled = false;
+          get('reason-next').disabled = false;
           reasonQuestion.disabled = false;
           for (const button of answerButtons) button.disabled = false;
         }
       }
     }
+    state.onReason = false;
     state.position++;
     saveProgress();
     showPosition();
     return;
   }
-  requestNumber++;
-  for (const video of Object.values(videos)) video.pause();
   state.review = true;
   saveProgress();
   show('review');
-});
+}
 
 get('edit').addEventListener('click', () => {
   get('network-status').textContent = '';
@@ -452,6 +503,7 @@ get('age').addEventListener('input', () => get('skip-age').setAttribute('aria-pr
 
 get('submission').addEventListener('submit', async event => {
   event.preventDefault();
+  if (!checkReflection('discrimination')) return;
   if (preview) {
     get('done-title').textContent = 'プレビューが終わりました';
     show('done');

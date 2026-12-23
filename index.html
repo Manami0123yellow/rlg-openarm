@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#edf3ee">
   <title>箱詰め作業の動画比較</title>
-  <link rel="stylesheet" href="./survey.css?v=11">
-  <script type="module" src="./survey.js?v=13"></script>
+  <link rel="stylesheet" href="./survey.css?v=12">
+  <script type="module" src="./survey.js?v=14"></script>
   <meta name="survey-api-origin" content="https://packing-timing-ab-dec22.robot-learning-group.chatgpt.site">
 </head>
 <body>
@@ -19,7 +19,8 @@
     </div>
     <section id="intro" class="intro panel" aria-labelledby="intro-title">
       <h1 id="intro-title" tabindex="-1">箱詰め作業の動画比較</h1>
-      <p class="lead">人とロボットが一緒に箱詰めをします。<br>人が手を離してから、ロボットが蓋を閉め始めるまでの間に注目してください。動作のぎこちなさや蓋の閉まり具合は、判断に含めないでください。</p>
+      <p class="lead">やりやすさを選ぶときは、このロボットと何度も一緒に箱詰めをする場面を想像してください。</p>
+      <p class="lead">人が手を離してから、ロボットが蓋を閉め始めるまでの間に注目してください。動作のぎこちなさや蓋の閉まり具合は、判断に含めないでください。</p>
       <ol class="instructions">
         <li>AとBの動画を両方見ます。動画は何度でも再生できます。</li>
         <li>動画を見ながら、画面の質問に答えます。</li>
@@ -63,7 +64,7 @@
           </div>
         </fieldset>
         <fieldset id="preference-question">
-          <legend>自分が箱詰めするとしたら、どちらのタイミングでロボットが蓋を閉め始めると、作業しやすそうですか？</legend>
+          <legend>このロボットと繰り返し箱詰めをするなら、どちらのタイミングで蓋を閉め始めてくれると作業しやすそうですか？</legend>
           <div class="options">
             <button type="button" name="easier" value="A" aria-pressed="false">A</button>
             <button type="button" name="easier" value="B" aria-pressed="false">B</button>
@@ -71,8 +72,19 @@
             <button type="button" name="easier" value="unsure" aria-pressed="false">判断できない</button>
           </div>
         </fieldset>
-        <fieldset id="reason-question" hidden>
-          <legend><span id="reason-phase"></span>作業しやすそうなタイミングを選ぶとき、何をいちばん重視しましたか？</legend>
+        <p id="answer-error" class="notice" role="alert"></p>
+        <nav aria-label="比較の移動">
+          <button id="previous" type="button">前の組へ</button>
+          <button id="next" class="primary" type="submit">次の組へ</button>
+        </nav>
+      </form>
+    </section>
+
+    <section id="reason" class="panel intro" aria-labelledby="reason-phase" hidden>
+      <h1 id="reason-phase" tabindex="-1"></h1>
+      <form id="reason-form">
+        <fieldset id="reason-question" class="reflection-field">
+          <legend>この工程の5組を振り返って、作業しやすそうなタイミングを選ぶとき、何をいちばん重視しましたか？</legend>
           <div class="options" id="reason-options">
             <button type="button" value="immediate" aria-pressed="false">人が手を離したら、すぐにロボットが動き始めること</button>
             <button type="button" value="pause" aria-pressed="false">人が手を離してから、少し余裕があること</button>
@@ -86,10 +98,10 @@
             <textarea id="reason-text" rows="3" maxlength="300"></textarea>
           </div>
         </fieldset>
-        <p id="answer-error" class="notice" role="alert"></p>
-        <nav aria-label="比較の移動">
-          <button id="previous" type="button">前の組へ</button>
-          <button id="next" class="primary" type="submit">次の組へ</button>
+        <p id="reason-error" class="notice" role="alert"></p>
+        <nav aria-label="振り返りの移動">
+          <button id="reason-back" type="button">前の組へ</button>
+          <button id="reason-next" class="primary" type="submit">次へ</button>
         </nav>
       </form>
     </section>
@@ -102,10 +114,12 @@
           <button type="button" value="clear" aria-pressed="false">判断しやすかった</button>
           <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
           <button type="button" value="difficult" aria-pressed="false">判断が難しかった</button>
-          <button type="button" value="" aria-pressed="false">回答しない</button>
+          <button type="button" value="skip" aria-pressed="false">回答しない</button>
         </div>
+        <p id="preference-error" class="notice" role="alert"></p>
       </fieldset>
       <div class="actions">
+        <button id="transition-back" type="button">戻る</button>
         <button id="start-discrimination" class="primary" type="button">早さの比較を始める</button>
       </div>
     </section>
@@ -120,8 +134,9 @@
             <button type="button" value="clear" aria-pressed="false">自信があった</button>
             <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
             <button type="button" value="difficult" aria-pressed="false">自信がなかった</button>
-            <button type="button" value="" aria-pressed="false">回答しない</button>
+            <button type="button" value="skip" aria-pressed="false">回答しない</button>
           </div>
+          <p id="speed-error" class="notice" role="alert"></p>
         </fieldset>
         <fieldset class="demographics">
           <legend>年齢と性別（任意）</legend>
