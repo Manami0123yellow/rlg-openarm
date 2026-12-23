@@ -17,7 +17,10 @@ const phaseLabels = new Map([
   ['箱を回したあと', '箱を回したあとの閉鎖'],
 ]);
 const form = get('answers');
-const answerButtons = form.querySelectorAll('.options button');
+const answerButtons = form.querySelectorAll('button[name]');
+const reasonQuestion = get('reason-question');
+const reasonText = get('reason-text');
+const reasonButtons = get('reason-options').querySelectorAll('button');
 let state = preview ? null : readProgress();
 let submittedAnswers = null;
 let pairs = [];
@@ -86,6 +89,16 @@ function showAnswers() {
     button.disabled = submittedAnswers !== null;
     button.setAttribute('aria-pressed', String(answer?.[button.name] === button.value));
   }
+  const pair = pairs[state.position];
+  const reason = answer?.reason;
+  reasonQuestion.hidden = !pair.askReason || !answer?.easier || (submittedAnswers !== null && !reason);
+  reasonQuestion.disabled = submittedAnswers !== null;
+  get('reason-phase').textContent = (phaseLabels.get(pair.phase) ?? pair.phase) + 'の5組を振り返って';
+  markChoice('reason-options', reason?.choice);
+  const other = reason?.choice === 'other';
+  get('other-reason').hidden = !other;
+  get('reason-options').querySelector('[value="other"]').setAttribute('aria-expanded', String(other));
+  reasonText.value = other ? reason.text ?? '' : '';
 }
 
 function showPair(focus = true) {
@@ -141,7 +154,8 @@ function showPosition(focus = true) {
 
 function loadSession(upTo) {
   return post('/api/session', {
-    id: state.id, protocol: state.protocol ?? currentProtocol, preview, answers: state.answers.slice(0, upTo),
+    id: state.id, protocol: state.protocol ?? currentProtocol, preview,
+    answers: state.answers.slice(0, upTo).map(({ easier, earlier }) => ({ easier, earlier })),
   });
 }
 
@@ -277,6 +291,7 @@ function restartSurvey() {
     }
   }
   get('age').value = '';
+  get('start').disabled = false;
   get('skip-age').setAttribute('aria-pressed', 'false');
   markChoice('gender', undefined);
   get('network-status').textContent = '';
@@ -323,6 +338,7 @@ for (const button of get('gender').querySelectorAll('button')) {
 
 for (const button of answerButtons) {
   button.addEventListener('click', () => {
+    const wasHidden = reasonQuestion.hidden;
     const answer = state.answers[state.position] ?? {};
     if (state.protocol >= 2 && answer[button.name] !== button.value) {
       state.answers.splice(state.position + 1);
@@ -331,10 +347,30 @@ for (const button of answerButtons) {
     answer[button.name] = button.value;
     state.answers[state.position] = answer;
     showAnswers();
+    if (wasHidden && !reasonQuestion.hidden) reasonQuestion.scrollIntoView({ block: 'nearest' });
     get('answer-error').textContent = '';
     saveProgress();
   });
 }
+
+for (const button of reasonButtons) {
+  button.addEventListener('click', () => {
+    const answer = state.answers[state.position];
+    if (answer.reason?.choice !== button.value) answer.reason = { choice: button.value };
+    showAnswers();
+    get('answer-error').textContent = '';
+    saveProgress();
+    if (button.value === 'other') reasonText.focus();
+  });
+}
+
+reasonText.addEventListener('input', () => {
+  const reason = state.answers[state.position]?.reason;
+  if (!submittedAnswers && reason?.choice === 'other') {
+    reason.text = reasonText.value;
+    saveProgress();
+  }
+});
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -355,11 +391,17 @@ form.addEventListener('submit', async event => {
     form.querySelector(needsEarlier ? '[name=earlier]' : '[name=easier]').focus();
     return;
   }
+  if (pairs[state.position].askReason && !answer.reason?.choice) {
+    get('answer-error').textContent = 'タイミングを選ぶときに重視したことを1つ選んでください。';
+    reasonButtons[0].focus();
+    return;
+  }
   if (state.position < total - 1) {
     if (state.protocol >= 2 && !pairs[state.position + 1]) {
       const requestState = state;
       get('next').disabled = true;
       get('previous').disabled = true;
+      reasonQuestion.disabled = true;
       for (const button of answerButtons) button.disabled = true;
       try {
         const session = await loadSession(state.position + 1);
@@ -378,6 +420,7 @@ form.addEventListener('submit', async event => {
         if (state === requestState) {
           get('next').disabled = false;
           get('previous').disabled = state.position === 0;
+          reasonQuestion.disabled = false;
           for (const button of answerButtons) button.disabled = false;
         }
       }

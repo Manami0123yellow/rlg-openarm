@@ -53,6 +53,15 @@ legend { padding: 0; font-weight: 650; margin-bottom: .5rem; }
 .options button { min-width: 3.4rem; font-weight: 550; }
 .options button[aria-pressed="true"] { color: #fff; border-color: var(--green); background: var(--green); }
 .options button[aria-pressed="true"]:disabled { opacity: 1; }
+#reason-phase { display: block; color: var(--green); font-size: .92rem; margin-bottom: .3rem; }
+#reason-options { display: grid; grid-template-columns: minmax(0, 1fr); }
+#reason-options button { text-align: left; padding-inline: .85rem; }
+#other-reason { margin-top: .85rem; }
+#reason-text {
+  display: block; width: 100%; margin-top: .35rem; padding: .6rem .75rem;
+  font: inherit; color: inherit; border: 1px solid var(--line); border-radius: .65rem;
+  resize: vertical; min-height: 5rem;
+}
 #review-banner button { margin-inline-start: .5rem; }
 .preview-notice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .45rem .9rem; margin: 0 0 1rem; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--soft); font-weight: 650; }
 nav { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1.15rem; border-top: 1px solid #e2ebe4; padding-top: 1rem; }
