@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#edf3ee">
   <title>箱詰め作業の動画比較</title>
-  <link rel="stylesheet" href="./survey.css?v=13">
-  <script type="module" src="./survey.js?v=15"></script>
+  <link rel="stylesheet" href="./survey.css?v=14">
+  <script type="module" src="./survey.js?v=16"></script>
   <meta name="survey-api-origin" content="https://packing-timing-ab-dec22.robot-learning-group.chatgpt.site">
 </head>
 <body>
@@ -19,7 +19,27 @@
     </div>
     <section id="intro" class="intro panel" aria-labelledby="intro-title">
       <h1 id="intro-title" tabindex="-1">箱詰め作業の動画比較</h1>
-      <p class="lead">やりやすさを選ぶときは、このロボットと何度も一緒に箱詰めをする場面を想像してください。</p>
+      <p class="lead">あなたは、ロボットと二人で商品の箱詰めを担当することになりました。下の図のように役割を分担し、同じ作業を繰り返します。</p>
+      <div id="intro-materials" hidden>
+        <button id="expand-roles" type="button" aria-haspopup="dialog" aria-controls="roles-dialog" aria-describedby="roles-help">
+          <img id="roles" width="2400" height="1352" alt="今回の役割分担。ロボットが蓋を開け、あなたが商品を入れます。ロボットが最初の蓋を閉め、あなたが箱を回します。ロボットが残りの蓋を閉めて押さえ、あなたがテープを貼ります。">
+          <span id="roles-help">図を拡大</span>
+        </button>
+        <dialog id="roles-dialog" aria-label="今回の役割分担の拡大図">
+          <form method="dialog"><button type="submit" autofocus>閉じる</button></form>
+          <div class="roles-scroll" tabindex="0"><img id="large-roles" alt="今回の役割分担"></div>
+        </dialog>
+        <h2>実際の作業の様子</h2>
+        <p>動画の中の人の立場で、箱詰めの流れをご覧ください。</p>
+        <button id="intro-play" type="button" aria-label="作業の動画を再生">
+          <video id="intro-video" playsinline muted preload="none" disablepictureinpicture aria-hidden="true"></video>
+          <span aria-hidden="true" class="play-symbol"></span>
+        </button>
+      </div>
+      <p id="intro-status" role="status"></p>
+      <button id="retry-intro" type="button" hidden>図と動画を読み直す</button>
+      <h2>アンケートについて</h2>
+      <p>このあと、ロボットの視点で撮影した動画を2つずつお見せします。やりやすさを選ぶときは、このロボットと何度も一緒に箱詰めをする場面を想像してください。</p>
       <p class="lead">人が手を離してから、ロボットが蓋を閉め始めるまでの間に注目してください。動作のぎこちなさや蓋の閉まり具合は、判断に含めないでください。</p>
       <ol class="instructions">
         <li>AとBの動画を両方見ます。動画は何度でも再生できます。</li>

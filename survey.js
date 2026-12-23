@@ -5,6 +5,8 @@ const inviteRequired = apiOrigin !== location.origin;
 const inviteKey = new URLSearchParams(location.hash.slice(1)).get('invite');
 const hasInvite = /^[0-9a-f]{64}$/.test(inviteKey ?? '');
 const get = id => document.getElementById(id);
+const introVideo = get('intro-video');
+const introPlay = get('intro-play');
 const sides = ['A', 'B'];
 const videos = { A: get('video-a'), B: get('video-b') };
 const firstFrames = { A: new Image(), B: new Image() };
@@ -51,6 +53,8 @@ function saveProgress() {
 }
 
 function show(page, focus = true) {
+  if (page === 'intro') loadIntroduction();
+  else introVideo.pause();
   if (page !== 'survey') {
     requestNumber++;
     for (const video of Object.values(videos)) video.pause();
@@ -90,6 +94,61 @@ async function post(path, body) {
   if (!response.ok) throw new Error('Request failed');
   return response.json();
 }
+
+function introductionError() {
+  get('intro-status').textContent = '図または動画を読み込めませんでした。通信を確認して、もう一度お試しください。';
+  get('retry-intro').hidden = false;
+}
+
+// Viewing the introductory materials does not create a respondent record.
+async function loadIntroduction() {
+  get('start').disabled = true;
+  get('retry-intro').hidden = true;
+  get('intro-materials').hidden = true;
+  get('intro-status').textContent = '図と動画を準備しています…';
+  try {
+    const media = await post('/api/intro', {});
+    get('roles').src = media.roles;
+    introVideo.poster = media.poster;
+    introVideo.src = media.video;
+    get('intro-materials').hidden = false;
+    get('intro-status').textContent = '';
+  } catch (error) {
+    if (error.message === 'invite') {
+      get('intro-status').textContent = 'この招待リンクは使えません。案内されたリンクをご確認ください。';
+      return;
+    }
+    introductionError();
+  }
+  get('start').disabled = false;
+}
+
+get('retry-intro').addEventListener('click', loadIntroduction);
+get('roles').addEventListener('error', introductionError);
+get('expand-roles').addEventListener('click', () => {
+  get('large-roles').src = get('roles').src;
+  get('roles-dialog').showModal();
+});
+function showIntroPlayback() {
+  const playing = !introVideo.paused && !introVideo.ended;
+  introPlay.classList.toggle('playing', playing);
+  introPlay.setAttribute('aria-label', playing ? '作業の動画を一時停止' :
+    introVideo.ended ? '作業の動画をもう一度再生' : '作業の動画を再生');
+}
+introVideo.addEventListener('error', introductionError);
+for (const event of ['play', 'pause', 'ended', 'emptied']) introVideo.addEventListener(event, showIntroPlayback);
+introPlay.addEventListener('click', async () => {
+  if (!introVideo.paused) {
+    introVideo.pause();
+    return;
+  }
+  try {
+    if (introVideo.ended) introVideo.currentTime = 0;
+    await introVideo.play();
+  } catch (error) {
+    if (error.name !== 'AbortError') introductionError();
+  }
+});
 
 function showAnswers() {
   const answer = (submittedAnswers ?? state.answers)[state.position];
@@ -181,6 +240,7 @@ function loadSession(upTo) {
 }
 
 async function begin(focus) {
+  introVideo.pause();
   get('start').disabled = true;
   get('network-status').textContent = '';
   try {
@@ -561,5 +621,5 @@ if (inviteRequired && !hasInvite) {
 } else if (state) {
   begin(false);
 } else {
-  get('start').disabled = false;
+  loadIntroduction();
 }
