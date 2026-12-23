@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#edf3ee">
   <title>箱詰め作業の動画比較</title>
-  <link rel="stylesheet" href="./survey.css?v=12">
-  <script type="module" src="./survey.js?v=14"></script>
+  <link rel="stylesheet" href="./survey.css?v=13">
+  <script type="module" src="./survey.js?v=15"></script>
   <meta name="survey-api-origin" content="https://packing-timing-ab-dec22.robot-learning-group.chatgpt.site">
 </head>
 <body>
@@ -124,20 +124,40 @@
       </div>
     </section>
 
+    <section id="confidence" class="panel intro" aria-labelledby="confidence-title" hidden>
+      <h1 id="confidence-title" tabindex="-1">早さの見分けの振り返り</h1>
+      <fieldset class="reflection-field">
+        <legend>手を引いてからどちらが早く動き始めたか、自信をもって答えられましたか？</legend>
+        <div class="options" id="speed-reflection">
+          <button type="button" value="clear" aria-pressed="false">自信があった</button>
+          <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
+          <button type="button" value="difficult" aria-pressed="false">自信がなかった</button>
+          <button type="button" value="skip" aria-pressed="false">回答しない</button>
+        </div>
+        <p id="speed-error" class="notice" role="alert"></p>
+      </fieldset>
+      <nav aria-label="早さの振り返りの移動">
+        <button id="confidence-back" type="button">前の組へ</button>
+        <button id="confidence-next" class="primary" type="button">次へ</button>
+      </nav>
+    </section>
+
+    <section id="feedback" class="panel intro" aria-labelledby="feedback-title" hidden>
+      <h1 id="feedback-title" tabindex="-1">自由記述（任意）</h1>
+      <div class="reflection-field">
+        <label for="feedback-text">動画を見比べて、ロボットが蓋を閉め始めるタイミングについて、気づいたことや感じたことがあれば教えてください。</label>
+        <textarea id="feedback-text" rows="5" maxlength="500" aria-describedby="feedback-hint"></textarea>
+        <p id="feedback-hint">500字以内。空欄のままでも次に進めます。</p>
+      </div>
+      <nav aria-label="自由記述の移動">
+        <button id="feedback-back" type="button">戻る</button>
+        <button id="feedback-next" class="primary" type="button">次へ</button>
+      </nav>
+    </section>
+
     <section id="review" class="panel intro" aria-labelledby="review-title" hidden>
       <h1 id="review-title" tabindex="-1">回答を送信</h1>
-      <p id="review-count" class="lead"></p>
       <form id="submission">
-        <fieldset class="reflection-field">
-          <legend>手を引いてからどちらが早く動き始めたか、自信をもって答えられましたか？</legend>
-          <div class="options" id="speed-reflection">
-            <button type="button" value="clear" aria-pressed="false">自信があった</button>
-            <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
-            <button type="button" value="difficult" aria-pressed="false">自信がなかった</button>
-            <button type="button" value="skip" aria-pressed="false">回答しない</button>
-          </div>
-          <p id="speed-error" class="notice" role="alert"></p>
-        </fieldset>
         <fieldset class="demographics">
           <legend>年齢と性別（任意）</legend>
           <p>回答しなくても送信できます。</p>
@@ -161,7 +181,7 @@
           </div>
         </fieldset>
         <div class="actions">
-          <button id="edit" type="button">回答に戻る</button>
+          <button id="edit" type="button">戻る</button>
           <button id="restart-draft" type="button">最初からやり直す</button>
           <button id="send" class="primary" type="submit">回答を送信する</button>
         </div>

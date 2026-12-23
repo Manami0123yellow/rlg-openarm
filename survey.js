@@ -10,7 +10,7 @@ const videos = { A: get('video-a'), B: get('video-b') };
 const firstFrames = { A: new Image(), B: new Image() };
 const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
-const pages = ['intro', 'survey', 'reason', 'transition', 'review', 'done'];
+const pages = ['intro', 'survey', 'reason', 'transition', 'confidence', 'feedback', 'review', 'done'];
 const currentProtocol = 4;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
@@ -59,11 +59,11 @@ function show(page, focus = true) {
     markChoice('preference-reflection', state.reflection?.preference);
     get('preference-error').textContent = '';
   }
-  if (page === 'review') {
-    get('review-count').textContent = total + '組すべてに回答しました。';
+  if (page === 'confidence') {
     markChoice('speed-reflection', state.reflection?.discrimination);
     get('speed-error').textContent = '';
   }
+  if (page === 'feedback') get('feedback-text').value = state.reflection?.feedback ?? '';
   for (const id of pages) get(id).hidden = id !== page;
   get('restart-preview').hidden = !preview || page === 'intro';
   window.scrollTo(0, 0);
@@ -150,14 +150,15 @@ function showPair(focus = true) {
   get('next').disabled = false;
   get('next').textContent = needsReason() ? '次へ' : '次の組へ';
   if (state.position === total - 1) {
-    get('next').textContent = submittedAnswers ? '閲覧を終了' : '送信内容の確認へ';
+    get('next').textContent = submittedAnswers ? '閲覧を終了' : '次へ';
   }
   show('survey', focus);
 }
 
 function showPosition(focus = true) {
   if (state.review && !submittedAnswers) {
-    show('review', focus);
+    // Drafts saved before the split used a single boolean for the last page.
+    show(state.review === true ? 'confidence' : state.review, focus);
   } else if (state.onReason && needsReason()) {
     const phase = pairs[state.position].phase;
     get('reason-phase').textContent = phaseLabels.get(phase) ?? phase;
@@ -314,6 +315,7 @@ function restartSurvey() {
     }
   }
   get('age').value = '';
+  get('feedback-text').value = '';
   get('start').disabled = false;
   get('skip-age').setAttribute('aria-pressed', 'false');
   markChoice('gender', undefined);
@@ -483,17 +485,27 @@ async function advance() {
     showPosition();
     return;
   }
-  state.review = true;
-  saveProgress();
-  show('review');
+  openFinalStep('confidence');
 }
 
-get('edit').addEventListener('click', () => {
+function openFinalStep(step) {
   get('network-status').textContent = '';
-  state.review = false;
+  state.review = step;
   saveProgress();
-  showPair();
+  showPosition();
+}
+
+get('confidence-back').addEventListener('click', () => openFinalStep(false));
+get('confidence-next').addEventListener('click', () => {
+  if (checkReflection('discrimination')) openFinalStep('feedback');
 });
+get('feedback-text').addEventListener('input', event => {
+  state.reflection = { ...state.reflection, feedback: event.target.value };
+  saveProgress();
+});
+get('feedback-back').addEventListener('click', () => openFinalStep('confidence'));
+get('feedback-next').addEventListener('click', () => openFinalStep('review'));
+get('edit').addEventListener('click', () => openFinalStep('feedback'));
 
 get('skip-age').addEventListener('click', () => {
   get('age').value = '';
@@ -503,7 +515,10 @@ get('age').addEventListener('input', () => get('skip-age').setAttribute('aria-pr
 
 get('submission').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!checkReflection('discrimination')) return;
+  if (!state.reflection?.discrimination) {
+    openFinalStep('confidence');
+    return;
+  }
   if (preview) {
     get('done-title').textContent = 'プレビューが終わりました';
     show('done');
@@ -517,6 +532,7 @@ get('submission').addEventListener('submit', async event => {
   const reflection = {
     preference: state.reflection?.preference || null,
     discrimination: state.reflection?.discrimination || null,
+    feedback: state.reflection?.feedback?.trim() || null,
   };
   get('send').disabled = true;
   get('edit').disabled = true;
