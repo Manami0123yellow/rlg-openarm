@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#edf3ee">
   <title>箱詰め作業の動画比較</title>
   <link rel="stylesheet" href="./survey.css?v=14">
-  <script type="module" src="./survey.js?v=17"></script>
+  <script type="module" src="./survey.js?v=18"></script>
   <meta name="survey-api-origin" content="https://packing-timing-ab-dec22.robot-learning-group.chatgpt.site">
 </head>
 <body>
@@ -45,9 +45,9 @@
         <li>AとBの動画を両方見ます。動画は何度でも再生できます。</li>
         <li>動画を見ながら、画面の質問に答えます。</li>
         <li>AとBを比べて、やりやすさや動き始めるタイミングにほとんど差がないと感じたときは、「同じくらい」を選んでください。差があるかどうか判断がつかないときは、無理にAかBを選ばず、「判断できない」を選んでください。</li>
-        <li>26組の動画を比較し、最後に回答を送信します。</li>
+        <li>32組の動画を比較し、最後に回答を送信します。</li>
       </ol>
-      <p>所要時間の目安は15分です。研究のため、比較を始めてから送信するまでの時間、各動画の再生順・回数・視聴時間、一時停止、回答にかかった時間、回答変更や前の設問に戻った回数を回答と一緒に記録します。必要なだけ見直していただいて構いません。</p>
+      <p>所要時間の目安は15〜20分です。研究のため、比較を始めてから送信するまでの時間、各動画の再生順・回数・視聴時間、一時停止、回答にかかった時間、回答変更や前の設問に戻った回数を回答と一緒に記録します。必要なだけ見直していただいて構いません。</p>
       <button id="start" class="primary" type="button" disabled>比較を始める</button>
     </section>
 
@@ -56,7 +56,7 @@
         <h1>箱詰め作業の動画比較</h1>
         <span id="progress-label"></span>
         <p>AとBの再生ボタンを押して動画を見てから、下の質問に答えてください。動画は何度でも再生できます。</p>
-        <progress id="progress" max="26" value="0" aria-label="比較の進み具合"></progress>
+        <progress id="progress" max="32" value="0" aria-label="比較の進み具合"></progress>
         <p id="review-banner" hidden>送信済みの回答を表示しています。<button id="finish-review" type="button">完了画面へ</button></p>
       </header>
       <div class="panel comparison">

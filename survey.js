@@ -13,7 +13,7 @@ const firstFrames = { A: new Image(), B: new Image() };
 const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
 const pages = ['intro', 'survey', 'reason', 'transition', 'confidence', 'feedback', 'review', 'done'];
-const currentProtocol = 9;
+const currentProtocol = 11;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
   ['箱を回したあと', '箱を回したあとの閉鎖'],
@@ -26,7 +26,7 @@ const reasonButtons = get('reason-options').querySelectorAll('button');
 let state = preview ? null : readProgress();
 let submittedAnswers = null;
 let pairs = [];
-let total = 26;
+let total = 32;
 let activeSide = null;
 let requestNumber = 0;
 get('preview-notice').hidden = !preview;
@@ -451,7 +451,7 @@ function restartSurvey() {
   state = null;
   submittedAnswers = null;
   pairs = [];
-  total = 26;
+  total = 32;
   if (!preview) {
     try {
       localStorage.removeItem(storageKey);
