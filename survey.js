@@ -1,4 +1,4 @@
-const storageKey = 'packing-timing-study.v1';
+const legacyStorageKey = 'packing-timing-study.v1';
 const preview = new URLSearchParams(location.search).get('preview') === '1';
 const apiOrigin = document.querySelector('meta[name="survey-api-origin"]')?.content || location.origin;
 const inviteRequired = apiOrigin !== location.origin;
@@ -14,6 +14,7 @@ const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
 const pages = ['intro', 'survey', 'reason', 'transition', 'confidence', 'feedback', 'review', 'done'];
 const currentProtocol = 11;
+const storageKey = legacyStorageKey + '.protocol-' + currentProtocol;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
   ['箱を回したあと', '箱を回したあとの閉鎖'],
@@ -37,7 +38,11 @@ if (preview) get('send').textContent = 'プレビューを終了';
 
 function readProgress() {
   try {
-    return JSON.parse(localStorage.getItem(storageKey));
+    // Legacy drafts shared one key across questionnaires. Sending an old
+    // session ID to the server would restore its original question count.
+    const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey);
+    const draft = JSON.parse(saved);
+    return draft?.protocol === currentProtocol ? draft : null;
   } catch {
     return null;
   }
@@ -308,7 +313,7 @@ async function begin(focus) {
   get('network-status').textContent = '';
   try {
     if (!state) {
-      state = { id: crypto.randomUUID(), position: 0, answers: [], review: false, done: false,
+      state = { id: crypto.randomUUID(), protocol: currentProtocol, position: 0, answers: [], review: false, done: false,
         activity: preview ? null : { started: Date.now(), trials: [], backCount: 0 } };
       saveProgress();
     }
@@ -454,7 +459,8 @@ function restartSurvey() {
   total = 32;
   if (!preview) {
     try {
-      localStorage.removeItem(storageKey);
+      // Do not fall back to a previously completed legacy session on reload.
+      localStorage.setItem(storageKey, 'null');
     } catch {
       // A new comparison can still start in this tab.
     }
@@ -719,3 +725,27 @@ if (inviteRequired && !hasInvite) {
 } else {
   loadIntroduction();
 }
+
+// A cached Pages document may still reference the previous script. Check
+// the public shell only, never forwarding the invitation or draft contents.
+async function checkPublishedVersion() {
+  try {
+    const url = new URL('./index.html', import.meta.url);
+    const response = await fetch(url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!response.ok) return;
+    const version = Number((await response.text()).match(/src="\.\/survey\.js\?v=(\d+)"/)?.[1]);
+    const current = Number(new URL(import.meta.url).searchParams.get('v'));
+    const page = new URL(location.href);
+    if (version > current && version > Number(page.searchParams.get('ui'))) {
+      page.searchParams.set('ui', String(version));
+      location.replace(page);
+    }
+  } catch {
+    // Continue with the already loaded page when the check is unavailable.
+  }
+}
+window.addEventListener('pageshow', event => {
+  if (event.persisted || performance.getEntriesByType('navigation')[0]?.transferSize === 0) {
+    checkPublishedVersion();
+  }
+});
