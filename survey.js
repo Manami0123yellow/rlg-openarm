@@ -157,7 +157,7 @@ async function post(path, body) {
       ...(hasInvite ? { Authorization: 'Bearer ' + inviteKey } : {}),
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(body.ahead ? 4000 : 15000),
   });
   if (response.status === 403) throw new Error('invite');
   if (!response.ok) throw new Error('Request failed');
@@ -281,6 +281,35 @@ function prepareMovie(movie) {
   return item.promise;
 }
 
+// Only the prefix before the visible question is sent. No speculative answers
+// or media downloads. Pair identity changes whenever an earlier answer changes.
+let upcoming = null;
+function prepareNext() {
+  if (submittedAnswers || state.protocol !== 12 || state.position >= total - 1 || pairs[state.position + 1]) return;
+  const current = pairs[state.position];
+  if (upcoming?.current === current) return;
+  const request = loadSession(state.position, true).catch(() => null);
+  upcoming = { current, request };
+}
+
+async function nextSession() {
+  const current = pairs[state.position];
+  if (upcoming?.current === current) {
+    const pending = upcoming;
+    const result = await pending.request;
+    if (result?.submittedAt) return result;
+    if (result?.ahead && result.protocol === state.protocol && result.pairs?.length === 4) {
+      const answer = state.answers[state.position];
+      const index = current.block === 'preference'
+        ? ['A', 'B', 'same', 'unsure'].indexOf(answer.easier)
+        : ['A', 'B', 'same', 'unclear'].indexOf(answer.earlier);
+      const next = result.pairs[index];
+      if (next) return { pairs: [...pairs.slice(0, state.position + 1), next] };
+    }
+  }
+  return loadSession(state.position + 1);
+}
+
 function showPair(focus = true) {
   checkpoint(true);
   activeSide = null;
@@ -327,6 +356,7 @@ function showPair(focus = true) {
   }
   show('survey', focus);
   startTrial();
+  prepareNext();
 }
 
 function showPosition(focus = true) {
@@ -347,9 +377,9 @@ function showPosition(focus = true) {
   }
 }
 
-function loadSession(upTo) {
+function loadSession(upTo, ahead = false) {
   return post('/api/session', {
-    id: state.id, protocol: state.protocol ?? currentProtocol, preview,
+    id: state.id, protocol: state.protocol ?? currentProtocol, preview, ahead,
     answers: state.answers.slice(0, upTo).map(({ easier, earlier }) => ({ easier, earlier })),
   });
 }
@@ -515,6 +545,7 @@ function restartSurvey() {
   state = null;
   submittedAnswers = null;
   pairs = [];
+  upcoming = null;
   total = 32;
   if (!preview) {
     try {
@@ -595,6 +626,7 @@ for (const button of answerButtons) {
       state.activity?.trials.splice(state.position + 1);
       state.answers.splice(state.position + 1);
       pairs.splice(state.position + 1);
+      prepareNext();
     }
     answer[button.name] = button.value;
     state.answers[state.position] = answer;
@@ -671,8 +703,11 @@ async function advance() {
       get('reason-next').disabled = true;
       reasonQuestion.disabled = true;
       for (const button of answerButtons) button.disabled = true;
+      const action = get(state.onReason ? 'reason-next' : 'next');
+      const label = action.textContent;
+      const waiting = setTimeout(() => { action.textContent = '次の組を準備中…'; }, 180);
       try {
-        const session = await loadSession(state.position + 1);
+        const session = await nextSession();
         if (state !== requestState) return;
         if (session.submittedAt) {
           state.done = true;
@@ -685,6 +720,8 @@ async function advance() {
         if (state === requestState) error.textContent = '次の組を読み込めませんでした。もう一度お試しください。';
         return;
       } finally {
+        clearTimeout(waiting);
+        action.textContent = label;
         if (state === requestState || !state) {
           get('next').disabled = false;
           get('previous').disabled = false;
