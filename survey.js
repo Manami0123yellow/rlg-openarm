@@ -13,7 +13,7 @@ const firstFrames = { A: new Image(), B: new Image() };
 const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
 const pages = ['intro', 'survey', 'reason', 'transition', 'confidence', 'feedback', 'review', 'done'];
-const currentProtocol = 4;
+const currentProtocol = 9;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
   ['箱を回したあと', '箱を回したあとの閉鎖'],
@@ -26,7 +26,7 @@ const reasonButtons = get('reason-options').querySelectorAll('button');
 let state = preview ? null : readProgress();
 let submittedAnswers = null;
 let pairs = [];
-let total = 20;
+let total = 26;
 let activeSide = null;
 let requestNumber = 0;
 get('preview-notice').hidden = !preview;
@@ -52,7 +52,68 @@ function saveProgress() {
   }
 }
 
+// Local draft only. A trial is the current assignment, not just its ordinal:
+// changing an earlier choice can replace every subsequent pair.
+let trial = null;
+let visibleSince = null;
+let playing = null;
+function elapsed(trial) {
+  return trial.visibleMs + (visibleSince === null ? 0 : Math.round(performance.now() - visibleSince));
+}
+
+function checkpoint(stop = false) {
+  if (!trial) return;
+  if (playing) {
+    const time = videos[playing.side].currentTime;
+    if (!document.hidden || stop) {
+      trial['watch' + playing.side] += Math.max(0, Math.round((time - playing.time) * 1000));
+    }
+    playing.time = time;
+    if (stop) playing = null;
+  }
+  trial.visibleMs = elapsed(trial);
+  visibleSince = stop || document.hidden ? null : performance.now();
+  saveProgress();
+  if (stop) trial = null;
+}
+
+function startTrial() {
+  if (preview || submittedAnswers || state.done || !state.activity) return;
+  trial = state.activity.trials[state.position] ??= {
+    order: '', playsA: 0, playsB: 0, watchA: 0, watchB: 0, pauses: 0,
+    visibleMs: 0, firstAnswerMs: null, changes: 0, backs: 0,
+  };
+  visibleSince = document.hidden ? null : performance.now();
+  saveProgress();
+}
+
+function trackPlay(side, restart) {
+  if (!trial) return;
+  if (restart) {
+    trial['plays' + side]++;
+    if (trial.order.length < 96) trial.order += side;
+  }
+  playing = { side, time: restart ? 0 : videos[side].currentTime };
+  saveProgress();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!state) return;
+  if (document.hidden) {
+    const side = playing?.side;
+    checkpoint(true);
+    if (side) {
+      videos[side].pause();
+      get('pause').textContent = '再開';
+    }
+  } else if (!trial && !get('survey').hidden) startTrial();
+});
+window.addEventListener('pagehide', () => checkpoint(true));
+window.addEventListener('pageshow', () => {
+  if (state && !trial && !get('survey').hidden && !document.hidden) startTrial();
+});
+
 function show(page, focus = true) {
+  if (page !== 'survey') checkpoint(true);
   if (page === 'intro') loadIntroduction();
   else introVideo.pause();
   if (page !== 'survey') {
@@ -174,6 +235,7 @@ function showReasonChoice() {
 }
 
 function showPair(focus = true) {
+  checkpoint(true);
   activeSide = null;
   requestNumber++;
   const pair = pairs[state.position];
@@ -212,6 +274,7 @@ function showPair(focus = true) {
     get('next').textContent = submittedAnswers ? '閲覧を終了' : '次へ';
   }
   show('survey', focus);
+  startTrial();
 }
 
 function showPosition(focus = true) {
@@ -245,7 +308,8 @@ async function begin(focus) {
   get('network-status').textContent = '';
   try {
     if (!state) {
-      state = { id: crypto.randomUUID(), position: 0, answers: [], review: false, done: false };
+      state = { id: crypto.randomUUID(), position: 0, answers: [], review: false, done: false,
+        activity: preview ? null : { started: Date.now(), trials: [], backCount: 0 } };
       saveProgress();
     }
     const session = await loadSession(state.position);
@@ -272,6 +336,8 @@ async function begin(focus) {
 
 async function play(side) {
   const ticket = ++requestNumber;
+  checkpoint();
+  playing = null;
   const selected = videos[side];
   for (const key of sides) {
     videos[key].pause();
@@ -295,6 +361,7 @@ async function play(side) {
   try {
     await selected.play();
     if (ticket !== requestNumber) return;
+    trackPlay(side, true);
     const reveal = () => {
       if (ticket !== requestNumber) return;
       firstFrame.hidden = true;
@@ -314,6 +381,8 @@ for (const side of sides) {
   playButtons[side].addEventListener('click', () => play(side));
   videos[side].addEventListener('ended', () => {
     if (activeSide !== side) return;
+    checkpoint();
+    playing = null;
     get('pause').disabled = true;
     get('pause').textContent = '一時停止';
     get('media-status').textContent = '動画' + side + 'の再生が終わりました。';
@@ -326,8 +395,11 @@ get('pause').addEventListener('click', async () => {
   const ticket = ++requestNumber;
   if (video.paused) {
     try {
+      const resumeTime = video.currentTime;
       await video.play();
       if (ticket !== requestNumber) return;
+      trackPlay(activeSide, false);
+      if (playing) playing.time = resumeTime;
       get('pause').textContent = '一時停止';
       get('media-status').textContent = '動画' + activeSide + 'を再生中';
     } catch {
@@ -335,17 +407,29 @@ get('pause').addEventListener('click', async () => {
     }
   } else {
     video.pause();
+    if (trial) trial.pauses++;
+    checkpoint();
+    playing = null;
     get('pause').textContent = '再開';
     get('media-status').textContent = '一時停止中';
   }
 });
 
 get('start').addEventListener('click', () => begin(true));
+function countBack(index) {
+  if (!submittedAnswers && state.activity) {
+    state.activity.backCount++;
+    const target = state.activity.trials[index];
+    if (target) target.backs++;
+  }
+}
 function goBack() {
+  checkpoint(true);
   if (state.onReason) {
     state.onReason = false;
   } else if (state.position > 0) {
     state.position--;
+    countBack(state.position);
     state.onReason = needsReason();
   }
   if (!submittedAnswers) saveProgress();
@@ -362,11 +446,12 @@ function finishReview() {
 
 get('finish-review').addEventListener('click', finishReview);
 function restartSurvey() {
+  checkpoint(true);
   activeSide = null;
   state = null;
   submittedAnswers = null;
   pairs = [];
-  total = 20;
+  total = 26;
   if (!preview) {
     try {
       localStorage.removeItem(storageKey);
@@ -436,7 +521,13 @@ for (const button of get('gender').querySelectorAll('button')) {
 for (const button of answerButtons) {
   button.addEventListener('click', () => {
     const answer = state.answers[state.position] ?? {};
+    if (trial) {
+      if (trial.firstAnswerMs === null) trial.firstAnswerMs = elapsed(trial);
+      if (answer[button.name] && answer[button.name] !== button.value) trial.changes++;
+      checkpoint();
+    }
     if (state.protocol >= 2 && answer[button.name] !== button.value) {
+      state.activity?.trials.splice(state.position + 1);
       state.answers.splice(state.position + 1);
       pairs.splice(state.position + 1);
     }
@@ -555,7 +646,7 @@ function openFinalStep(step) {
   showPosition();
 }
 
-get('confidence-back').addEventListener('click', () => openFinalStep(false));
+get('confidence-back').addEventListener('click', () => { countBack(state.position); openFinalStep(false); });
 get('confidence-next').addEventListener('click', () => {
   if (checkReflection('discrimination')) openFinalStep('feedback');
 });
@@ -599,9 +690,14 @@ get('submission').addEventListener('submit', async event => {
   get('restart-draft').disabled = true;
   get('network-status').textContent = '送信しています…';
   try {
-    const receipt = await post('/api/submission', { id: state.id, answers: state.answers, demographics, reflection });
+    const activity = state.activity && {
+      elapsedMs: Math.max(0, Date.now() - state.activity.started),
+      backCount: state.activity.backCount, trials: state.activity.trials,
+    };
+    const receipt = await post('/api/submission', { id: state.id, answers: state.answers, demographics, reflection, activity });
     if (!receipt.submittedAt) throw new Error('Receipt missing');
     state.done = true;
+    delete state.activity;
     saveProgress();
     get('network-status').textContent = '';
     show('done');
