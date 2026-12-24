@@ -242,6 +242,45 @@ function showReasonChoice() {
   reasonText.value = other ? reason.text ?? '' : '';
 }
 
+// Fetch both signed movies immediately. Mobile browsers may ignore preload on
+// the hidden player. Keep a small in-memory cache for revisits in this session.
+const prepared = new Map();
+const ready = {};
+function discardMovie(key) {
+  const item = prepared.get(key);
+  prepared.delete(key);
+  item.abort.abort();
+  if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+}
+function prepareMovie(movie) {
+  if (!movie.startsWith(apiOrigin + '/api/media/')) return Promise.resolve(movie);
+  const key = new URL(movie).pathname;
+  const previous = prepared.get(key);
+  if (previous) {
+    prepared.delete(key);
+    prepared.set(key, previous);
+    return previous.promise;
+  }
+  const item = { abort: new AbortController() };
+  prepared.set(key, item);
+  const timer = setTimeout(() => item.abort.abort(), 8000);
+  item.promise = fetch(movie, {
+    credentials: 'omit', referrerPolicy: 'no-referrer', signal: item.abort.signal,
+  }).then(async response => {
+    if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('video/mp4')) {
+      throw new Error('Movie unavailable');
+    }
+    const blob = await response.blob();
+    if (!blob.size || item.abort.signal.aborted) throw new Error('Movie incomplete');
+    item.blobUrl = URL.createObjectURL(blob);
+    return item.blobUrl;
+  }).catch(() => {
+    if (prepared.get(key) === item) prepared.delete(key);
+    return movie; // Fall back to native playback on slow or restricted networks.
+  }).finally(() => clearTimeout(timer));
+  return item.promise;
+}
+
 function showPair(focus = true) {
   checkpoint(true);
   activeSide = null;
@@ -265,11 +304,16 @@ function showPair(focus = true) {
     const movie = pair[side]?.video ?? path + '?v=3';
     video.poster = pair[side]?.poster ?? path.replace(/\.mp4$/, '.jpg') + '?v=3';
     firstFrames[side].src = video.poster;
-    if (video.getAttribute('src') !== movie) video.src = movie;
-    else if (video.readyState > 0) video.currentTime = 0;
+    video.removeAttribute('src');
+    video.load();
+    const pending = prepareMovie(movie).then(source => {
+      if (ready[side] === pending) video.src = source;
+    });
+    ready[side] = pending;
     video.hidden = side !== 'A';
     playButtons[side].setAttribute('aria-pressed', 'false');
   }
+  while (prepared.size > 4) discardMovie(prepared.keys().next().value);
   firstFrame.src = firstFrames.A.src;
   firstFrame.hidden = false;
   showAnswers();
@@ -353,7 +397,7 @@ async function play(side) {
   get('pause').disabled = true;
   get('pause').textContent = '一時停止';
   get('media-status').textContent = '動画' + side + 'を読み込み中';
-  await firstFrames[side].decode().catch(() => {});
+  await ready[side];
   if (ticket !== requestNumber) return;
 
   activeSide = side;
@@ -464,6 +508,8 @@ function finishReview() {
 
 get('finish-review').addEventListener('click', finishReview);
 function restartSurvey() {
+  for (const side of sides) ready[side] = null;
+  for (const key of prepared.keys()) discardMovie(key);
   checkpoint(true);
   activeSide = null;
   state = null;
