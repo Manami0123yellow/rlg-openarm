@@ -119,7 +119,10 @@ window.addEventListener('pageshow', () => {
 
 function show(page, focus = true) {
   if (page !== 'survey') checkpoint(true);
-  if (page === 'intro') loadIntroduction();
+  if (page === 'intro') {
+    get('start').textContent = state ? '回答に戻る' : '比較を始める';
+    loadIntroduction();
+  }
   else introVideo.pause();
   if (page !== 'survey') {
     requestNumber++;
@@ -272,7 +275,7 @@ function showPair(focus = true) {
   showAnswers();
   get('media-status').textContent = '';
   get('answer-error').textContent = '';
-  get('previous').disabled = state.position === 0;
+  get('previous').disabled = Boolean(submittedAnswers) && state.position === 0;
   get('next').disabled = false;
   get('next').textContent = needsReason() ? '次へ' : '次の組へ';
   if (state.position === total - 1) {
@@ -432,6 +435,16 @@ function goBack() {
   checkpoint(true);
   if (state.onReason) {
     state.onReason = false;
+  } else if (!submittedAnswers && state.position === 0) {
+    // The introduction is part of this draft, not a new session.
+    saveProgress();
+    show('intro');
+    return;
+  } else if (!submittedAnswers && state.perceptionStarted &&
+             pairs[state.position].block === 'discrimination' &&
+             pairs[state.position - 1]?.block === 'preference') {
+    // The reflection between the two blocks shares the first speed trial's index.
+    state.perceptionStarted = false;
   } else if (state.position > 0) {
     state.position--;
     countBack(state.position);
@@ -628,7 +641,7 @@ async function advance() {
       } finally {
         if (state === requestState || !state) {
           get('next').disabled = false;
-          get('previous').disabled = !state?.position;
+          get('previous').disabled = false;
           get('reason-back').disabled = false;
           get('reason-next').disabled = false;
           reasonQuestion.disabled = false;
