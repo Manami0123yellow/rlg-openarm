@@ -1,9 +1,6 @@
 const legacyStorageKey = 'packing-timing-study.v1';
 const preview = new URLSearchParams(location.search).get('preview') === '1';
 const apiOrigin = document.querySelector('meta[name="survey-api-origin"]')?.content || location.origin;
-const inviteRequired = apiOrigin !== location.origin;
-const inviteKey = new URLSearchParams(location.hash.slice(1)).get('invite');
-const hasInvite = /^[0-9a-f]{64}$/.test(inviteKey ?? '');
 const get = id => document.getElementById(id);
 const introVideo = get('intro-video');
 const introPlay = get('intro-play');
@@ -158,12 +155,10 @@ async function post(path, body) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(hasInvite ? { Authorization: 'Bearer ' + inviteKey } : {}),
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(body.ahead ? 4000 : 15000),
   });
-  if (response.status === 403) throw new Error('invite');
   if (!response.ok) throw new Error('Request failed');
   return response.json();
 }
@@ -187,10 +182,6 @@ async function loadIntroduction() {
     get('intro-materials').hidden = false;
     get('intro-status').textContent = '';
   } catch (error) {
-    if (error.message === 'invite') {
-      get('intro-status').textContent = 'この招待リンクは使えません。案内されたリンクをご確認ください。';
-      return;
-    }
     introductionError();
   }
   get('start').disabled = false;
@@ -412,9 +403,7 @@ async function begin(focus) {
     showPosition(focus);
   } catch (error) {
     get('start').textContent = 'もう一度読み込む';
-    get('network-status').textContent = error.message === 'invite'
-      ? 'この招待リンクは使えません。案内されたリンクをご確認ください。'
-      : 'ページの準備に失敗しました。通信を確認して、もう一度お試しください。';
+    get('network-status').textContent = 'ページの準備に失敗しました。通信を確認して、もう一度お試しください。';
   } finally {
     get('start').disabled = false;
   }
@@ -816,9 +805,7 @@ get('submission').addEventListener('submit', async event => {
   }
 });
 
-if (inviteRequired && !hasInvite) {
-  get('network-status').textContent = '案内された招待リンクから開いてください。';
-} else if (state?.done) {
+if (state?.done) {
   show('done', false);
 } else if (state) {
   begin(false);
@@ -827,7 +814,7 @@ if (inviteRequired && !hasInvite) {
 }
 
 // A cached Pages document may still reference the previous script. Check
-// the public shell only, never forwarding the invitation or draft contents.
+// the public shell only, never forwarding URL fragments or draft contents.
 async function checkPublishedVersion() {
   try {
     const url = new URL('./index.html', import.meta.url);
