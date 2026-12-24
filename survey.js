@@ -30,7 +30,11 @@ let pairs = [];
 let total = 32;
 let activeSide = null;
 let requestNumber = 0;
-get('preview-notice').hidden = !preview;
+if (preview) {
+  get('preview-message').textContent = 'プレビューです。ここで選んだ回答は集計に含まれません。';
+  get('restart-preview').textContent = '最初に戻る';
+  get('preview-notice').hidden = false;
+}
 get('read-receipt').hidden = preview;
 get('restart-survey').hidden = preview;
 get('restart-draft').hidden = preview;
