@@ -13,7 +13,7 @@ const firstFrames = { A: new Image(), B: new Image() };
 const firstFrame = get('first-frame');
 const playButtons = { A: get('play-a'), B: get('play-b') };
 const pages = ['intro', 'survey', 'reason', 'transition', 'confidence', 'feedback', 'review', 'done'];
-const currentProtocol = 11;
+const currentProtocol = 12;
 const storageKey = legacyStorageKey + '.protocol-' + currentProtocol;
 const phaseLabels = new Map([
   ['商品を入れたあと', '商品投入のあとの閉鎖'],
