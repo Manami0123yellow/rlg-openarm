@@ -14,7 +14,7 @@
   <meta property="og:description" content="ロボットと一緒に箱詰めをする場面の動画を見比べ、作業のしやすさと動き始めるタイミングについてお答えください。全32組、所要時間は約20分です。">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="./survey.css?v=14">
-  <script type="module" src="./survey.js?v=25"></script>
+  <script type="module" src="./survey.js?v=26"></script>
   <meta name="survey-api-origin" content="https://packing-timing-ab-dec22.robot-learning-group.chatgpt.site">
 </head>
 <body>
@@ -137,12 +137,11 @@
     <section id="transition" class="panel intro" aria-labelledby="transition-title" hidden>
       <h1 id="transition-title" tabindex="-1">やりやすさの振り返り</h1>
       <fieldset class="reflection-field">
-        <legend>自分が箱詰めする場面を想像して、どちらのタイミングがやりやすそうか判断できましたか？</legend>
+        <legend>自分が箱詰めする場面を想像して、どちらのタイミングがやりやすそうか判断できましたか？（必須）</legend>
         <div class="options" id="preference-reflection">
           <button type="button" value="clear" aria-pressed="false">判断しやすかった</button>
           <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
           <button type="button" value="difficult" aria-pressed="false">判断が難しかった</button>
-          <button type="button" value="skip" aria-pressed="false">回答しない</button>
         </div>
         <p id="preference-error" class="notice" role="alert"></p>
       </fieldset>
@@ -155,12 +154,11 @@
     <section id="confidence" class="panel intro" aria-labelledby="confidence-title" hidden>
       <h1 id="confidence-title" tabindex="-1">早さの見分けの振り返り</h1>
       <fieldset class="reflection-field">
-        <legend>手を引いてからどちらが早く動き始めたか、自信をもって答えられましたか？</legend>
+        <legend>手を引いてからどちらが早く動き始めたか、自信をもって答えられましたか？（必須）</legend>
         <div class="options" id="speed-reflection">
           <button type="button" value="clear" aria-pressed="false">自信があった</button>
           <button type="button" value="sometimes-unsure" aria-pressed="false">ときどき迷った</button>
           <button type="button" value="difficult" aria-pressed="false">自信がなかった</button>
-          <button type="button" value="skip" aria-pressed="false">回答しない</button>
         </div>
         <p id="speed-error" class="notice" role="alert"></p>
       </fieldset>

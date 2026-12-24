@@ -130,6 +130,7 @@ function show(page, focus = true) {
     for (const video of Object.values(videos)) video.pause();
   }
   if (page === 'transition') {
+    get('start-discrimination').textContent = state.review === 'transition' ? '次へ' : '早さの比較を始める';
     markChoice('preference-reflection', state.reflection?.preference);
     get('preference-error').textContent = '';
   }
@@ -522,7 +523,10 @@ function goBack() {
 }
 get('previous').addEventListener('click', goBack);
 get('reason-back').addEventListener('click', goBack);
-get('transition-back').addEventListener('click', goBack);
+get('transition-back').addEventListener('click', () => {
+  if (state.review === 'transition') return openFinalStep('review');
+  goBack();
+});
 
 function finishReview() {
   submittedAnswers = null;
@@ -579,14 +583,21 @@ get('read-receipt').addEventListener('click', async () => {
 
 get('start-discrimination').addEventListener('click', () => {
   if (!checkReflection('preference')) return;
+  if (state.review === 'transition') {
+    openFinalStep(hasReflection('discrimination') ? 'review' : 'confidence');
+    return;
+  }
   state.perceptionStarted = true;
   saveProgress();
   showPair();
 });
 
 const reflectionFields = { preference: 'preference', discrimination: 'speed' };
+function hasReflection(key) {
+  return ['clear', 'sometimes-unsure', 'difficult'].includes(state.reflection?.[key]);
+}
 function checkReflection(key) {
-  if (state.reflection?.[key]) return true;
+  if (hasReflection(key)) return true;
   const id = reflectionFields[key];
   get(id + '-error').textContent = '選択肢を1つ選んでください。';
   get(id + '-reflection').querySelector('button').focus();
@@ -761,7 +772,13 @@ get('age').addEventListener('input', () => get('skip-age').setAttribute('aria-pr
 
 get('submission').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!state.reflection?.discrimination) {
+  // Old drafts can still contain a skipped answer. Keep the 32 comparisons.
+  if (!hasReflection('preference')) {
+    openFinalStep('transition');
+    checkReflection('preference');
+    return;
+  }
+  if (!hasReflection('discrimination')) {
     openFinalStep('confidence');
     return;
   }
